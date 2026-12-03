@@ -4,6 +4,8 @@ from django.contrib.auth.models import (
     BaseUserManager,
     PermissionsMixin,
 )
+from django.utils import timezone
+import random
 
 # Create your models here.
 
@@ -113,3 +115,32 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.phone
+    
+class OTP(models.Model):
+
+    class Purpose(models.TextChoices):
+        REGISTER = "register", "Register"
+        PASSWORD_RESET = "password_reset", "Password Reset"
+        CHANGE_PHONE = "change_phone", "Change Phone"
+
+    phone = models.CharField(max_length=11)
+    otp_code = models.CharField(max_length=6)
+    purpose = models.CharField(
+        max_length=20,
+        choices=Purpose.choices
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_used = models.BooleanField(default=False)
+
+    def generate_otp(self):
+
+        self.otp_code = str(random.randint(100000, 999999))
+        self.created_at = timezone.now()
+        self.is_used = False
+        self.save()
+
+        return self.otp_code
+
+    def __str__(self):
+        return f"{self.phone} - {self.purpose}"
