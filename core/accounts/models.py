@@ -5,9 +5,15 @@ from django.contrib.auth.models import (
     PermissionsMixin,
 )
 from django.utils import timezone
+from django.core.validators import RegexValidator
 import random
 
 # Create your models here.
+
+phone_validator = RegexValidator(
+    regex=r"\A09[0-9]{9}\Z",
+    message="Enter a valid phone number."
+)
 
 class UserManager(BaseUserManager):
 
@@ -19,14 +25,13 @@ class UserManager(BaseUserManager):
         if not password:
             raise ValueError("Password is required.")
 
-        self.validate_phone(phone)
-
         user = self.model(
             phone=phone,
             **extra_fields
         )
 
         user.set_password(password)
+        user.full_clean()
         user.save(using=self._db)
 
         return user
@@ -73,17 +78,6 @@ class UserManager(BaseUserManager):
 
         return self._create_user(phone, password, **extra_fields)
 
-    def validate_phone(self, phone):
-
-        if (
-            len(phone) != 11
-            or not phone.startswith("09")
-            or not phone.isascii()
-            or not phone.isdigit()
-        ):
-            raise ValueError("Invalid phone number.")
-
-
 class User(AbstractBaseUser, PermissionsMixin):
 
     class Role(models.TextChoices):
@@ -94,6 +88,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     phone = models.CharField(
         max_length=11,
         unique=True,
+        validators=[phone_validator],
     )
 
     role = models.CharField(
@@ -115,7 +110,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.phone
-    
+
 class OTP(models.Model):
 
     class Purpose(models.TextChoices):
@@ -123,7 +118,7 @@ class OTP(models.Model):
         PASSWORD_RESET = "password_reset", "Password Reset"
         CHANGE_PHONE = "change_phone", "Change Phone"
 
-    phone = models.CharField(max_length=11)
+    phone = models.CharField(max_length=11, validators=[phone_validator])
     otp_code = models.CharField(max_length=6)
     purpose = models.CharField(
         max_length=20,
