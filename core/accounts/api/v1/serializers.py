@@ -1,0 +1,24 @@
+from rest_framework import serializers
+from accounts.models import User
+from django.contrib.auth.password_validation import validate_password
+
+class RegistrationSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, min_length=8, validators=[validate_password])
+    confirm_password = serializers.CharField(write_only=True, min_length=8)
+
+    class Meta:
+        model = User
+        fields = ['phone', 'password', 'confirm_password']
+
+    def validate(self, attrs):
+        password = attrs.get('password')
+        confirm_password = attrs.pop('confirm_password')
+
+        if password != confirm_password:
+            raise serializers.ValidationError({
+                "confirm_password": "Passwords do not match."
+            })
+        return attrs
+        
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
