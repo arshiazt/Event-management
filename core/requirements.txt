@@ -4,3 +4,6 @@ python-decouple
 djangorestframework
 djangorestframework-simplejwt
 drf-spectacular
+celery
+packaging
+celery[redis]

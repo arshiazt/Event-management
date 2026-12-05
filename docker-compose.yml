@@ -34,5 +34,26 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: docker.arvancloud.ir/redis:7-alpine
+    container_name: event_redis
+    restart: always
+    ports:
+      - "6379:6379"
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: event_celery_worker
+    command: celery -A core worker -l info
+    volumes:
+      - ./core:/app
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - db
+
 volumes:
   postgres_data:
