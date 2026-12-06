@@ -8,6 +8,7 @@ from django.db import transaction
 from rest_framework.views import APIView
 from accounts.models import User, OTP
 from accounts.tasks import send_otp
+from drf_spectacular.utils import extend_schema
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -23,6 +24,7 @@ class RegistrationView(CreateAPIView):
 
 class VerifyOTPView(APIView):
 
+    @extend_schema(request=VerifyOTPSerializer)
     def post(self, request):
         serializer = VerifyOTPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
