@@ -1,6 +1,6 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
-from .serializers import (RegistrationSerializer, VerifyOTPSerializer)
+from .serializers import (RegistrationSerializer, VerifyOTPSerializer, ResendOTPSerializer)
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
@@ -79,5 +79,50 @@ class VerifyOTPView(APIView):
 
         return Response(
             {'detail': 'Account activated successfully.'},
+            status=status.HTTP_200_OK
+        )
+    
+class ResendOTPView(APIView):
+
+    @extend_schema(request=ResendOTPSerializer)
+    def post(self, request):
+        serializer = ResendOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        user = User.objects.filter(phone=phone).first()
+
+        if not user:
+            return Response(
+                {'detail': 'User not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if user.is_active:
+            return Response(
+                {'detail': 'User is already active.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+
+            OTP.objects.filter(
+                phone=phone,
+                purpose=OTP.Purpose.REGISTER,
+                is_used=False
+            ).update(is_used=True)
+
+            otp = OTP(
+                phone=phone,
+                purpose=OTP.Purpose.REGISTER
+            )
+            otp_code = otp.generate_otp()
+
+            transaction.on_commit(
+                lambda: send_otp.delay(phone, otp_code)
+            )
+
+        return Response(
+            {'detail': 'A new OTP has been sent.'},
             status=status.HTTP_200_OK
         )
