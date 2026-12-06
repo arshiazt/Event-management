@@ -1,14 +1,16 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
-from .serializers import (RegistrationSerializer, VerifyOTPSerializer, ResendOTPSerializer)
+from .serializers import (RegistrationSerializer, VerifyOTPSerializer, 
+                          ResendOTPSerializer, LoginSerializer)
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import status,  permissions
 from django.utils import timezone
 from django.db import transaction
 from rest_framework.views import APIView
 from accounts.models import User, OTP
 from accounts.tasks import send_otp
 from drf_spectacular.utils import extend_schema
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -126,3 +128,7 @@ class ResendOTPView(APIView):
             {'detail': 'A new OTP has been sent.'},
             status=status.HTTP_200_OK
         )
+    
+class LoginApiView(TokenObtainPairView):
+    serializer_class = LoginSerializer
+    permission_classes = [permissions.AllowAny]
