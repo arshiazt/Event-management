@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from accounts.models import User
 from django.contrib.auth.password_validation import validate_password
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 class RegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8, validators=[validate_password])
@@ -29,3 +30,15 @@ class VerifyOTPSerializer(serializers.Serializer):
 
 class ResendOTPSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=11)
+
+class LoginSerializer(TokenObtainPairSerializer):
+    
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+
+        token['user_id'] = user.id
+        token['phone'] = user.phone
+        token['role'] = user.role
+
+        return token
