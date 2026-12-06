@@ -26,3 +26,6 @@ class RegistrationSerializer(serializers.ModelSerializer):
 class VerifyOTPSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=11)
     otp_code = serializers.CharField(max_length=6)
+
+class ResendOTPSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=11)
