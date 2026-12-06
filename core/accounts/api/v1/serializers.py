@@ -22,3 +22,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
         
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
+    
+class VerifyOTPSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=11)
+    otp_code = serializers.CharField(max_length=6)
