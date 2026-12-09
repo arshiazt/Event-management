@@ -48,3 +48,13 @@ class PasswordResetRequestSerializer(serializers.Serializer):
         max_length=11,
         validators=[phone_validator]
     )
+
+class PasswordResetVerifySerializer(serializers.Serializer):
+    phone = serializers.CharField(
+        max_length=11,
+        validators=[phone_validator]
+    )
+    otp_code = serializers.CharField(
+        max_length=6,
+        min_length=6
+    )
