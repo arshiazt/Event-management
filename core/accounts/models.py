@@ -2,9 +2,7 @@ from django.db import models
 from django.contrib.auth.models import (
     AbstractBaseUser,
     BaseUserManager,
-    PermissionsMixin,
-)
-from django.utils import timezone
+    PermissionsMixin,)
 from django.core.validators import RegexValidator
 import random
 
@@ -118,23 +116,27 @@ class OTP(models.Model):
         PASSWORD_RESET = "password_reset", "Password Reset"
         CHANGE_PHONE = "change_phone", "Change Phone"
 
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='otps',
+        null=True,
+        blank=True
+    )
+
     phone = models.CharField(max_length=11, validators=[phone_validator])
     otp_code = models.CharField(max_length=6)
     purpose = models.CharField(
         max_length=20,
         choices=Purpose.choices
     )
-
     created_at = models.DateTimeField(auto_now_add=True)
     is_used = models.BooleanField(default=False)
 
     def generate_otp(self):
-
         self.otp_code = str(random.randint(100000, 999999))
-        self.created_at = timezone.now()
         self.is_used = False
         self.save()
-
         return self.otp_code
 
     def __str__(self):
