@@ -112,3 +112,10 @@ class PasswordChangeSerializer(serializers.Serializer):
         validate_password(attrs['new_password'], user=user)
 
         return attrs
+    
+class PhoneChangeRequestSerializer(serializers.Serializer):
+
+    new_phone = serializers.CharField(
+        max_length=11,
+        validators=[phone_validator]
+    )
