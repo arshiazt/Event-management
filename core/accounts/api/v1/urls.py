@@ -25,4 +25,7 @@ urlpatterns = [
 
    # change password
    path('password/change/', views.PasswordChangeView.as_view(), name='password_change'),
+
+   # change phone
+   path('phone/change/', views.PhoneChangeRequestView.as_view(), name='phone_change_request'),
 ]
