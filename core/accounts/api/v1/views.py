@@ -2,7 +2,7 @@ from rest_framework.generics import CreateAPIView
 from datetime import timedelta
 from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordResetVerifySerializer,
                           ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer,
-                          PasswordResetConfirmSerializer, PasswordChangeSerializer)
+                          PasswordResetConfirmSerializer, PasswordChangeSerializer, PhoneChangeRequestSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
 from django.utils import timezone
@@ -299,5 +299,49 @@ class PasswordChangeView(APIView):
 
         return Response(
             {'message': 'Password changed successfully.'},
+            status=status.HTTP_200_OK
+        )
+    
+class PhoneChangeRequestView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=PhoneChangeRequestSerializer)
+    def post(self, request):
+        serializer = PhoneChangeRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        new_phone = serializer.validated_data['new_phone']
+        user = request.user
+
+        if user.phone == new_phone:
+            raise ValidationError({
+                'new_phone': 'New phone number must be different.'
+            })
+
+        if User.objects.filter(phone=new_phone).exists():
+            raise ValidationError({
+                'new_phone': 'This phone number is already registered.'
+            })
+
+        with transaction.atomic():
+            OTP.objects.filter(
+                user=user,
+                purpose=OTP.Purpose.CHANGE_PHONE,
+                is_used=False
+            ).update(is_used=True)
+
+            otp = OTP.objects.create(
+                user=user,
+                phone=new_phone,
+                purpose=OTP.Purpose.CHANGE_PHONE
+            )
+            otp_code = otp.generate_otp()
+
+            transaction.on_commit(
+                lambda: send_otp.delay(new_phone, otp_code)
+            )
+
+        return Response(
+            {'message': 'Verification code sent successfully.'},
             status=status.HTTP_200_OK
         )
