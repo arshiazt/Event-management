@@ -1,6 +1,6 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
-from .serializers import (RegistrationSerializer, VerifyOTPSerializer, 
+from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordResetVerifySerializer,
                           ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
@@ -12,6 +12,7 @@ from accounts.tasks import send_otp
 from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenBlacklistView
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework.exceptions import ValidationError
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -174,5 +175,49 @@ class PasswordResetRequestView(APIView):
             {
                 'message': 'If an active account exists, a verification code has been sent.'
             },
+            status=status.HTTP_200_OK
+        )
+    
+class PasswordResetVerifyView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(request=PasswordResetVerifySerializer)
+    def post(self, request):
+        serializer = PasswordResetVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        otp_code = serializer.validated_data['otp_code']
+
+        with transaction.atomic():
+            user = User.objects.filter(
+                phone=phone,
+                is_active=True
+            ).first()
+
+            if not user:
+                raise ValidationError({
+                    'phone': 'Invalid verification information.'
+                })
+
+            otp = OTP.objects.select_for_update().filter(
+                phone=phone,
+                otp_code=otp_code,
+                purpose=OTP.Purpose.PASSWORD_RESET,
+                is_used=False
+            ).order_by('-created_at').first()
+
+            if not otp:
+                raise ValidationError({
+                    'otp_code': 'Invalid verification code.'
+                })
+
+            if timezone.now() - otp.created_at > timedelta(minutes=2):
+                raise ValidationError({
+                    'otp_code': 'Verification code has expired.'
+                })
+
+        return Response(
+            {'message': 'Verification code is valid.'},
             status=status.HTTP_200_OK
         )
