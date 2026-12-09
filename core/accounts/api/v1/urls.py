@@ -21,4 +21,5 @@ urlpatterns = [
    # reset password
    path('password/reset/', views.PasswordResetRequestView.as_view(), name='password_reset'),
    path('password/reset/verify/', views.PasswordResetVerifyView.as_view(), name='password_reset_verify'),
+   path('password/reset/confirm/', views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
 ]
