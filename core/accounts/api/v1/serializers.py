@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from accounts.models import User
+from accounts.models import User, phone_validator
 from django.contrib.auth.password_validation import validate_password
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -42,3 +42,9 @@ class LoginSerializer(TokenObtainPairSerializer):
         token['role'] = user.role
 
         return token
+    
+class PasswordResetRequestSerializer(serializers.Serializer):
+    phone = serializers.CharField(
+        max_length=11,
+        validators=[phone_validator]
+    )
