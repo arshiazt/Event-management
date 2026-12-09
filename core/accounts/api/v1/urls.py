@@ -28,4 +28,5 @@ urlpatterns = [
 
    # change phone
    path('phone/change/', views.PhoneChangeRequestView.as_view(), name='phone_change_request'),
+   path('phone/change/verify/', views.PhoneChangeVerifyView.as_view(), name='phone_change_verify'),
 ]
