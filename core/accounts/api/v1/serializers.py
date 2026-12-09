@@ -87,3 +87,28 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
                 "confirm_password": "Passwords do not match."
             })
         return attrs
+    
+class PasswordChangeSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(
+        write_only=True,
+        min_length=8
+    )
+    confirm_new_password = serializers.CharField(
+        write_only=True,
+        min_length=8
+    )
+
+    def validate(self, attrs):
+        new_password = attrs.get('new_password')
+        confirm_new_password = attrs.pop('confirm_new_password')
+
+        if new_password != confirm_new_password:
+            raise serializers.ValidationError({
+                'confirm_password': 'Passwords do not match.'
+            })
+
+        user = self.context['request'].user
+        validate_password(attrs['new_password'], user=user)
+
+        return attrs
