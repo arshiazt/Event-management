@@ -11,6 +11,7 @@ from accounts.models import User, OTP
 from accounts.tasks import send_otp
 from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenBlacklistView
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -134,4 +135,5 @@ class LoginApiView(TokenObtainPairView):
     permission_classes = [permissions.AllowAny]
 
 class LogoutView(TokenBlacklistView):
+    authentication_classes = [JWTAuthentication]
     permission_classes = [permissions.IsAuthenticated]
