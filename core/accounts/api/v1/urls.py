@@ -17,4 +17,7 @@ urlpatterns = [
 
    # logout
    path('logout/', views.LogoutView.as_view(), name='logout'),
+
+   # reset password
+   path('password/reset/', views.PasswordResetRequestView.as_view(), name='password_reset'),
 ]
