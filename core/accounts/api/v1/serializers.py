@@ -119,3 +119,15 @@ class PhoneChangeRequestSerializer(serializers.Serializer):
         max_length=11,
         validators=[phone_validator]
     )
+
+class PhoneChangeVerifySerializer(serializers.Serializer):
+
+    new_phone = serializers.CharField(
+        max_length=11,
+        validators=[phone_validator]
+    )
+
+    otp_code = serializers.CharField(
+        min_length=6,
+        max_length=6
+    )
