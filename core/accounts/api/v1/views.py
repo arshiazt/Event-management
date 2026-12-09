@@ -1,7 +1,8 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
 from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordResetVerifySerializer,
-                          ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer)
+                          ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer,
+                          PasswordResetConfirmSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
 from django.utils import timezone
@@ -219,5 +220,56 @@ class PasswordResetVerifyView(APIView):
 
         return Response(
             {'message': 'Verification code is valid.'},
+            status=status.HTTP_200_OK
+        )
+    
+class PasswordResetConfirmView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(request=PasswordResetConfirmSerializer)
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        otp_code = serializer.validated_data['otp_code']
+        password = serializer.validated_data['password']
+
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(
+                phone=phone,
+                is_active=True
+            ).first()
+
+            if not user:
+                raise ValidationError({
+                    'phone': 'Invalid verification information.'
+                })
+
+            otp = OTP.objects.select_for_update().filter(
+                phone=phone,
+                otp_code=otp_code,
+                purpose=OTP.Purpose.PASSWORD_RESET,
+                is_used=False
+            ).order_by('-created_at').first()
+
+            if not otp:
+                raise ValidationError({
+                    'otp_code': 'Invalid verification code.'
+                })
+
+            if timezone.now() - otp.created_at > timedelta(minutes=2):
+                raise ValidationError({
+                    'otp_code': 'Verification code has expired.'
+                })
+
+            user.set_password(password)
+            user.save(update_fields=['password'])
+
+            otp.is_used = True
+            otp.save(update_fields=['is_used'])
+
+        return Response(
+            {'message': 'Password changed successfully.'},
             status=status.HTTP_200_OK
         )
