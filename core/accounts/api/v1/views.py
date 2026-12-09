@@ -1,7 +1,7 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
 from .serializers import (RegistrationSerializer, VerifyOTPSerializer, 
-                          ResendOTPSerializer, LoginSerializer)
+                          ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
 from django.utils import timezone
@@ -137,3 +137,42 @@ class LoginApiView(TokenObtainPairView):
 class LogoutView(TokenBlacklistView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [permissions.IsAuthenticated]
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    @extend_schema(request=PasswordResetRequestSerializer)
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        phone = serializer.validated_data['phone']
+        user_exists = User.objects.filter(
+            phone=phone,
+            is_active=True
+        ).exists()
+
+        if user_exists:
+            with transaction.atomic():
+                OTP.objects.filter(
+                    phone=phone,
+                    purpose=OTP.Purpose.PASSWORD_RESET,
+                    is_used=False
+                ).update(is_used=True)
+
+                otp = OTP.objects.create(
+                    phone=phone,
+                    purpose=OTP.Purpose.PASSWORD_RESET
+                )
+                otp_code = otp.generate_otp()
+
+                transaction.on_commit(
+                    lambda: send_otp.delay(phone, otp_code)
+                )
+
+        return Response(
+            {
+                'message': 'If an active account exists, a verification code has been sent.'
+            },
+            status=status.HTTP_200_OK
+        )
