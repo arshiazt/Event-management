@@ -2,7 +2,7 @@ from rest_framework.generics import CreateAPIView
 from datetime import timedelta
 from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordResetVerifySerializer,
                           ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer,
-                          PasswordResetConfirmSerializer)
+                          PasswordResetConfirmSerializer, PasswordChangeSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
 from django.utils import timezone
@@ -268,6 +268,34 @@ class PasswordResetConfirmView(APIView):
 
             otp.is_used = True
             otp.save(update_fields=['is_used'])
+
+        return Response(
+            {'message': 'Password changed successfully.'},
+            status=status.HTTP_200_OK
+        )
+    
+class PasswordChangeView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=PasswordChangeSerializer)
+    def post(self, request):
+        serializer = PasswordChangeSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        old_password = serializer.validated_data['old_password']
+        new_password = serializer.validated_data['new_password']
+
+        if not user.check_password(old_password):
+            raise ValidationError({
+                'old_password': 'Current password is incorrect.'
+            })
+
+        user.set_password(new_password)
+        user.save(update_fields=['password'])
 
         return Response(
             {'message': 'Password changed successfully.'},
