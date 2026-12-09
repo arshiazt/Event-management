@@ -1,7 +1,7 @@
 from rest_framework.generics import CreateAPIView
 from datetime import timedelta
 from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordResetVerifySerializer,
-                          ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer,
+                          ResendOTPSerializer, LoginSerializer, PasswordResetRequestSerializer, PhoneChangeVerifySerializer,
                           PasswordResetConfirmSerializer, PasswordChangeSerializer, PhoneChangeRequestSerializer)
 from rest_framework.response import Response
 from rest_framework import status,  permissions
@@ -343,5 +343,62 @@ class PhoneChangeRequestView(APIView):
 
         return Response(
             {'message': 'Verification code sent successfully.'},
+            status=status.HTTP_200_OK
+        )
+    
+class PhoneChangeVerifyView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=PhoneChangeVerifySerializer)
+    def post(self, request):
+
+        serializer = PhoneChangeVerifySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        new_phone = serializer.validated_data['new_phone']
+        otp_code = serializer.validated_data['otp_code']
+
+        with transaction.atomic():
+
+            user = User.objects.select_for_update().get(
+                id=request.user.id
+            )
+
+            if user.phone == new_phone:
+                raise ValidationError({
+                    'new_phone': 'This is already your phone number.'
+                })
+
+            otp = OTP.objects.select_for_update().filter(
+                user=user,
+                phone=new_phone,
+                otp_code=otp_code,
+                purpose=OTP.Purpose.CHANGE_PHONE,
+                is_used=False
+            ).order_by('-created_at').first()
+
+            if not otp:
+                raise ValidationError({
+                    'otp_code': 'Invalid verification code.'
+                })
+
+            if timezone.now() - otp.created_at > timedelta(minutes=2):
+                raise ValidationError({
+                    'otp_code': 'Verification code has expired.'
+                })
+
+            if User.objects.filter(phone=new_phone).exists():
+                raise ValidationError({
+                    'new_phone': 'This phone number is already registered.'
+                })
+
+            user.phone = new_phone
+            user.save(update_fields=['phone'])
+
+            otp.is_used = True
+            otp.save(update_fields=['is_used'])
+
+        return Response(
+            {'message': 'Phone number changed successfully.'},
             status=status.HTTP_200_OK
         )
