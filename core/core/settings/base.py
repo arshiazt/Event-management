@@ -157,6 +157,7 @@ REST_FRAMEWORK = {
         'password_reset_request': '3/min',
         'password_reset_verify': '5/min',
         'password_reset_confirm': '3/min',
+        'password_change': '3/min',
     },
 }
 

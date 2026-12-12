@@ -292,6 +292,7 @@ class PasswordResetConfirmView(APIView):
     
 class PasswordChangeView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [PasswordChangeThrottle]
 
     @extend_schema(request=PasswordChangeSerializer)
     def post(self, request):

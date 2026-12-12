@@ -1,4 +1,4 @@
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
 class LoginThrottle(AnonRateThrottle):
     scope = 'login'
@@ -26,3 +26,6 @@ class PasswordResetVerifyThrottle(AnonRateThrottle):
 
 class PasswordResetConfirmThrottle(AnonRateThrottle):
     scope = 'password_reset_confirm'
+
+class PasswordChangeThrottle(UserRateThrottle):
+    scope = 'password_change'
