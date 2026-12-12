@@ -2,9 +2,15 @@ from rest_framework import serializers
 from accounts.models import User, phone_validator
 from django.contrib.auth.password_validation import validate_password
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.core.validators import RegexValidator
+
+otp_validator = RegexValidator(
+    regex=r'^[0-9]{6}$',
+    message='OTP must contain exactly 6 digits.'
+)
 
 class RegistrationSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=8, validators=[validate_password])
+    password = serializers.CharField(write_only=True, min_length=8)
     confirm_password = serializers.CharField(write_only=True, min_length=8)
 
     class Meta:
@@ -19,17 +25,20 @@ class RegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "confirm_password": "Passwords do not match."
             })
+        user = User(phone=attrs['phone'])
+        validate_password(password, user=user)
+
         return attrs
         
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
     
 class VerifyOTPSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=11)
-    otp_code = serializers.CharField(max_length=6)
+    phone = serializers.CharField(max_length=11, validators=[phone_validator])
+    otp_code = serializers.CharField(max_length=6, validators=[otp_validator])
 
 class ResendOTPSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=11)
+    phone = serializers.CharField(max_length=11, validators=[phone_validator])
 
 class LoginSerializer(TokenObtainPairSerializer):
     
@@ -56,7 +65,8 @@ class PasswordResetVerifySerializer(serializers.Serializer):
     )
     otp_code = serializers.CharField(
         max_length=6,
-        min_length=6
+        min_length=6,
+        validators=[otp_validator]
     )
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
@@ -66,12 +76,12 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     )
     otp_code = serializers.CharField(
         max_length=6,
-        min_length=6
+        min_length=6,
+        validators=[otp_validator]
     )
     password = serializers.CharField(
         write_only=True,
-        min_length=8,
-        validators=[validate_password]
+        min_length=8
     )
     confirm_password = serializers.CharField(
         write_only=True,
@@ -86,6 +96,15 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 "confirm_password": "Passwords do not match."
             })
+        
+        user = User.objects.filter(
+            phone=attrs['phone'],
+            is_active=True
+        ).first()
+
+        if user:
+            validate_password(password, user=user)
+
         return attrs
     
 class PasswordChangeSerializer(serializers.Serializer):
@@ -105,7 +124,7 @@ class PasswordChangeSerializer(serializers.Serializer):
 
         if new_password != confirm_new_password:
             raise serializers.ValidationError({
-                'confirm_password': 'Passwords do not match.'
+                'confirm_new_password': 'Passwords do not match.'
             })
 
         user = self.context['request'].user
@@ -129,5 +148,6 @@ class PhoneChangeVerifySerializer(serializers.Serializer):
 
     otp_code = serializers.CharField(
         min_length=6,
-        max_length=6
+        max_length=6,
+        validators=[otp_validator]
     )
