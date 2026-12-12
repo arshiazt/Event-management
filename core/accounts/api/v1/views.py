@@ -14,6 +14,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenBlacklistView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.exceptions import ValidationError
+from .throttles import (LoginThrottle,)
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -135,6 +136,7 @@ class ResendOTPView(APIView):
 class LoginApiView(TokenObtainPairView):
     serializer_class = LoginSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [LoginThrottle]
 
 class LogoutView(TokenBlacklistView):
     authentication_classes = [JWTAuthentication]
