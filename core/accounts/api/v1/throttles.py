@@ -5,3 +5,6 @@ class LoginThrottle(AnonRateThrottle):
 
 class RegisterThrottle(AnonRateThrottle):
     scope = 'register'
+
+class VerifyOTPThrottle(AnonRateThrottle):
+    scope = 'verify_otp'

@@ -150,6 +150,7 @@ REST_FRAMEWORK = {
         'user': '100/min',
         'login': '5/min',
         'register': '3/min',
+        'verify_otp': '5/min',
     },
 }
 
