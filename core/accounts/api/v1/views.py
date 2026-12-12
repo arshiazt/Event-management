@@ -14,8 +14,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenBlacklistView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.exceptions import ValidationError
-from .throttles import (LoginThrottle, RegisterThrottle, VerifyOTPThrottle, ResendOTPThrottle ,TokenRefreshThrottle
-                        ,TokenVerifyThrottle)
+from .throttles import *
 from rest_framework_simplejwt.views import (TokenRefreshView, TokenVerifyView)
 
 class RegistrationView(CreateAPIView):
@@ -156,6 +155,7 @@ class LogoutView(TokenBlacklistView):
 
 class PasswordResetRequestView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PasswordResetRequestThrottle]
 
     @extend_schema(request=PasswordResetRequestSerializer)
     def post(self, request):
@@ -195,6 +195,7 @@ class PasswordResetRequestView(APIView):
     
 class PasswordResetVerifyView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PasswordResetVerifyThrottle]
 
     @extend_schema(request=PasswordResetVerifySerializer)
     def post(self, request):
@@ -239,6 +240,7 @@ class PasswordResetVerifyView(APIView):
     
 class PasswordResetConfirmView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PasswordResetConfirmThrottle]
 
     @extend_schema(request=PasswordResetConfirmSerializer)
     def post(self, request):

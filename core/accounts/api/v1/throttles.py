@@ -17,3 +17,12 @@ class TokenRefreshThrottle(AnonRateThrottle):
 
 class TokenVerifyThrottle(AnonRateThrottle):
     scope = 'token_verify'
+
+class PasswordResetRequestThrottle(AnonRateThrottle):
+    scope = 'password_reset_request'
+
+class PasswordResetVerifyThrottle(AnonRateThrottle):
+    scope = 'password_reset_verify'
+
+class PasswordResetConfirmThrottle(AnonRateThrottle):
+    scope = 'password_reset_confirm'
