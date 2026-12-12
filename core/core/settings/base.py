@@ -152,6 +152,8 @@ REST_FRAMEWORK = {
         'register': '3/min',
         'verify_otp': '5/min',
         'resend_otp': '3/min',
+        'token_refresh': '10/min',
+        'token_verify': '30/min',
     },
 }
 

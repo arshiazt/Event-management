@@ -11,3 +11,9 @@ class VerifyOTPThrottle(AnonRateThrottle):
 
 class ResendOTPThrottle(AnonRateThrottle):
     scope = 'resend_otp'
+
+class TokenRefreshThrottle(AnonRateThrottle):
+    scope = 'token_refresh'
+
+class TokenVerifyThrottle(AnonRateThrottle):
+    scope = 'token_verify'
