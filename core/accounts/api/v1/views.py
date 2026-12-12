@@ -14,7 +14,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenBlacklistView
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework.exceptions import ValidationError
-from .throttles import (LoginThrottle, RegisterThrottle, VerifyOTPThrottle)
+from .throttles import (LoginThrottle, RegisterThrottle, VerifyOTPThrottle, ResendOTPThrottle)
 
 class RegistrationView(CreateAPIView):
     serializer_class = RegistrationSerializer
@@ -92,6 +92,7 @@ class VerifyOTPView(APIView):
         )
     
 class ResendOTPView(APIView):
+    throttle_classes = [ResendOTPThrottle]
 
     @extend_schema(request=ResendOTPSerializer)
     def post(self, request):

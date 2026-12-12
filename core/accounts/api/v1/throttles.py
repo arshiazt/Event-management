@@ -8,3 +8,6 @@ class RegisterThrottle(AnonRateThrottle):
 
 class VerifyOTPThrottle(AnonRateThrottle):
     scope = 'verify_otp'
+
+class ResendOTPThrottle(AnonRateThrottle):
+    scope = 'resend_otp'
