@@ -7,3 +7,5 @@ drf-spectacular
 celery
 packaging
 celery[redis]
+pytest 
+pytest-django
