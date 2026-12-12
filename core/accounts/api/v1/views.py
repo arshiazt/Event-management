@@ -6,7 +6,7 @@ from .serializers import (RegistrationSerializer, VerifyOTPSerializer, PasswordR
 from rest_framework.response import Response
 from rest_framework import status,  permissions
 from django.utils import timezone
-from django.db import transaction
+from django.db import transaction, IntegrityError
 from rest_framework.views import APIView
 from accounts.models import User, OTP
 from accounts.tasks import send_otp
@@ -23,16 +23,25 @@ class RegistrationView(CreateAPIView):
     permission_classes = [permissions.AllowAny]
 
     def perform_create(self, serializer):
-        user = serializer.save()
-        otp = OTP(
-            phone=user.phone,
-            purpose=OTP.Purpose.REGISTER
-        )
-        otp_code = otp.generate_otp()
-        send_otp.delay(user.phone, otp_code)
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                otp = OTP(
+                    phone=user.phone,
+                    purpose=OTP.Purpose.REGISTER
+                )
+                otp_code = otp.generate_otp()
+                transaction.on_commit(
+                    lambda: send_otp.delay(user.phone, otp_code)
+                )
+        except IntegrityError:
+            raise ValidationError({
+                'phone': 'This phone number is already registered.'
+            })
 
 class VerifyOTPView(APIView):
     throttle_classes = [VerifyOTPThrottle]
+    permission_classes = [permissions.AllowAny]
 
     @extend_schema(request=VerifyOTPSerializer)
     def post(self, request):
@@ -48,15 +57,11 @@ class VerifyOTPView(APIView):
                 phone=phone
             ).first()
 
-            if not user:
+            if not user or user.is_active:
                 return Response(
-                    {'detail': 'User not found.'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-
-            if user.is_active:
-                return Response(
-                    {'detail': 'User is already active.'},
+                    {
+                        'detail': 'Unable to verify account. Check your information.'
+                    },
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
@@ -94,6 +99,7 @@ class VerifyOTPView(APIView):
     
 class ResendOTPView(APIView):
     throttle_classes = [ResendOTPThrottle]
+    permission_classes = [permissions.AllowAny]
 
     @extend_schema(request=ResendOTPSerializer)
     def post(self, request):
@@ -101,22 +107,19 @@ class ResendOTPView(APIView):
         serializer.is_valid(raise_exception=True)
 
         phone = serializer.validated_data['phone']
-        user = User.objects.filter(phone=phone).first()
-
-        if not user:
-            return Response(
-                {'detail': 'User not found.'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        if user.is_active:
-            return Response(
-                {'detail': 'User is already active.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
         with transaction.atomic():
+            user = User.objects.select_for_update().filter(
+                phone=phone
+            ).first()
 
+            if not user or user.is_active:
+                return Response(
+                    {
+                        'detail': 'Unable to resend OTP. Check your information.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
             OTP.objects.filter(
                 phone=phone,
                 purpose=OTP.Purpose.REGISTER,
@@ -163,13 +166,14 @@ class PasswordResetRequestView(APIView):
         serializer.is_valid(raise_exception=True)
 
         phone = serializer.validated_data['phone']
-        user_exists = User.objects.filter(
-            phone=phone,
-            is_active=True
-        ).exists()
 
-        if user_exists:
-            with transaction.atomic():
+        with transaction.atomic():
+            user = User.objects.select_for_update().filter(
+                phone=phone,
+                is_active=True
+            ).first()
+
+            if user:
                 OTP.objects.filter(
                     phone=phone,
                     purpose=OTP.Purpose.PASSWORD_RESET,
@@ -192,7 +196,7 @@ class PasswordResetRequestView(APIView):
             },
             status=status.HTTP_200_OK
         )
-    
+
 class PasswordResetVerifyView(APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [PasswordResetVerifyThrottle]
@@ -329,19 +333,22 @@ class PhoneChangeRequestView(APIView):
         serializer.is_valid(raise_exception=True)
 
         new_phone = serializer.validated_data['new_phone']
-        user = request.user
-
-        if user.phone == new_phone:
-            raise ValidationError({
-                'new_phone': 'New phone number must be different.'
-            })
-
-        if User.objects.filter(phone=new_phone).exists():
-            raise ValidationError({
-                'new_phone': 'This phone number is already registered.'
-            })
 
         with transaction.atomic():
+            user = User.objects.select_for_update().get(
+                pk=request.user.pk
+            )
+
+            if user.phone == new_phone:
+                raise ValidationError({
+                    'new_phone': 'New phone number must be different.'
+                })
+
+            if User.objects.filter(phone=new_phone).exists():
+                raise ValidationError({
+                    'new_phone': 'This phone number is already registered.'
+                })
+
             OTP.objects.filter(
                 user=user,
                 purpose=OTP.Purpose.CHANGE_PHONE,
@@ -353,6 +360,7 @@ class PhoneChangeRequestView(APIView):
                 phone=new_phone,
                 purpose=OTP.Purpose.CHANGE_PHONE
             )
+
             otp_code = otp.generate_otp()
 
             transaction.on_commit(
@@ -370,52 +378,57 @@ class PhoneChangeVerifyView(APIView):
 
     @extend_schema(request=PhoneChangeVerifySerializer)
     def post(self, request):
-
         serializer = PhoneChangeVerifySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         new_phone = serializer.validated_data['new_phone']
         otp_code = serializer.validated_data['otp_code']
 
-        with transaction.atomic():
+        try:
+            with transaction.atomic():
 
-            user = User.objects.select_for_update().get(
-                id=request.user.id
-            )
+                user = User.objects.select_for_update().get(
+                    id=request.user.id
+                )
 
-            if user.phone == new_phone:
-                raise ValidationError({
-                    'new_phone': 'This is already your phone number.'
-                })
+                if user.phone == new_phone:
+                    raise ValidationError({
+                        'new_phone': 'This is already your phone number.'
+                    })
 
-            otp = OTP.objects.select_for_update().filter(
-                user=user,
-                phone=new_phone,
-                otp_code=otp_code,
-                purpose=OTP.Purpose.CHANGE_PHONE,
-                is_used=False
-            ).order_by('-created_at').first()
+                otp = OTP.objects.select_for_update().filter(
+                    user=user,
+                    phone=new_phone,
+                    otp_code=otp_code,
+                    purpose=OTP.Purpose.CHANGE_PHONE,
+                    is_used=False
+                ).order_by('-created_at').first()
 
-            if not otp:
-                raise ValidationError({
-                    'otp_code': 'Invalid verification code.'
-                })
+                if not otp:
+                    raise ValidationError({
+                        'otp_code': 'Invalid verification code.'
+                    })
 
-            if timezone.now() - otp.created_at > timedelta(minutes=2):
-                raise ValidationError({
-                    'otp_code': 'Verification code has expired.'
-                })
+                if timezone.now() - otp.created_at > timedelta(minutes=2):
+                    raise ValidationError({
+                        'otp_code': 'Verification code has expired.'
+                    })
 
-            if User.objects.filter(phone=new_phone).exists():
-                raise ValidationError({
-                    'new_phone': 'This phone number is already registered.'
-                })
+                if User.objects.filter(phone=new_phone).exists():
+                    raise ValidationError({
+                        'new_phone': 'This phone number is already registered.'
+                    })
 
-            user.phone = new_phone
-            user.save(update_fields=['phone'])
+                user.phone = new_phone
+                user.save(update_fields=['phone'])
 
-            otp.is_used = True
-            otp.save(update_fields=['is_used'])
+                otp.is_used = True
+                otp.save(update_fields=['is_used'])
+
+        except IntegrityError:
+            raise ValidationError({
+                'new_phone': 'This phone number is already registered.'
+            })
 
         return Response(
             {'message': 'Phone number changed successfully.'},
