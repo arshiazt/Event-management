@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 from decouple import config
 from datetime import timedelta
+from .throttles import THROTTLE_RATES
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -145,22 +146,7 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
     ],
 
-    'DEFAULT_THROTTLE_RATES': {
-        'anon': '20/min',
-        'user': '100/min',
-        'login': '5/min',
-        'register': '3/min',
-        'verify_otp': '5/min',
-        'resend_otp': '3/min',
-        'token_refresh': '10/min',
-        'token_verify': '30/min',
-        'password_reset_request': '3/min',
-        'password_reset_verify': '5/min',
-        'password_reset_confirm': '3/min',
-        'password_change': '3/min',
-        'phone_change_request': '3/min',
-        'phone_change_verify': '5/min',
-    },
+    'DEFAULT_THROTTLE_RATES': THROTTLE_RATES,
 }
 
 # Swagger setting
