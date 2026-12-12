@@ -149,6 +149,7 @@ REST_FRAMEWORK = {
         'anon': '20/min',
         'user': '100/min',
         'login': '5/min',
+        'register': '3/min',
     },
 }
 
