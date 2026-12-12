@@ -29,3 +29,9 @@ class PasswordResetConfirmThrottle(AnonRateThrottle):
 
 class PasswordChangeThrottle(UserRateThrottle):
     scope = 'password_change'
+
+class PhoneChangeRequestThrottle(UserRateThrottle):
+    scope = 'phone_change_request'
+
+class PhoneChangeVerifyThrottle(UserRateThrottle):
+    scope = 'phone_change_verify'

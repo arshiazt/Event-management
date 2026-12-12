@@ -321,6 +321,7 @@ class PasswordChangeView(APIView):
     
 class PhoneChangeRequestView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [PhoneChangeRequestThrottle]
 
     @extend_schema(request=PhoneChangeRequestSerializer)
     def post(self, request):
@@ -365,6 +366,7 @@ class PhoneChangeRequestView(APIView):
     
 class PhoneChangeVerifyView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [PhoneChangeVerifyThrottle]
 
     @extend_schema(request=PhoneChangeVerifySerializer)
     def post(self, request):
