@@ -9,3 +9,4 @@ packaging
 celery[redis]
 pytest 
 pytest-django
+pillow
